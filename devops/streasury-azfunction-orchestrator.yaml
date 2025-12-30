@@ -1,0 +1,67 @@
+trigger:
+  branches:
+    include:
+      - "develop"
+      - "certification"
+      - "main"
+
+parameters:
+  - name: deliveryTrain
+    type: object
+    default:
+      continuousIntegration:
+        pool:
+          vmImage: "ubuntu-latest"
+        build:
+          with: venv-python
+          configure:
+            version: "3.11"
+            workingDirectory: $(System.DefaultWorkingDirectory)/code
+            tests:
+              configure:
+                scannerMode: "CLI"
+                organization: "summa"
+                projectKey: summa-sci-$(Build.Repository.Name)
+                projectName: summa-$(Build.Repository.Name)
+                
+        artifact:
+          with: build-artifact
+          configure:
+            rootFolderOrFile: "$(System.DefaultWorkingDirectory)/code"
+
+      continuousDelivery:
+        pool:
+          vmImage: "ubuntu-latest"
+        deployment:
+          - name: "DEV"
+            groupVariable: "QA-FUNC-STREASURY-AUT-FI"
+            environment: "QA-FUNC-STREASURY-AUT-FI-SUMMA"
+            platform:
+              with: python-az-function
+              configure:
+                armServiceConnection: "arm-automatizaciones-fi-summa-qa"
+                functionName: "func-automatizaciones-fi-summa-qa"
+                runtimeStack: "PYTHON|3.11"
+                appSettings: '-CLIENT_ID "$(CLIENT_ID)"'
+          - name: "PRD"
+            groupVariable: "PRD-AUTOMATIZACIONES-FI-SUMMA-APPLICATION"
+            environment: "PRD-AUTOMATIZACIONES-FI-SUMMA"
+            platform:
+              with: python-az-function
+              configure:
+                armServiceConnection: "arm-automatizaciones-fi-summa-prd"
+                functionName: "func-automatizaciones-fi-summa-prd"
+                runtimeStack: "PYTHON|3.11"
+                appSettings: '-CLIENT_ID "$(CLIENT_ID)" -CLIENT_SECRET "$(CLIENT_SECRET)" -SITE_URL "$(SITE_URL)" -SHAREPOINT_PANEL_PAGOS "$(SHAREPOINT_PANEL_PAGOS)" -SHAREPOINT_RUTAS_DESTINO "$(SHAREPOINT_RUTAS_DESTINO)" -SHAREPOINT_CARPETA_DESCARGAS "$(SHAREPOINT_CARPETA_DESCARGAS)" -SHAREPOINT_BACKUP "$(SHAREPOINT_BACKUP)" -SERVER_HISTORICO_SOPORTES "$(SERVER_HISTORICO_SOPORTES)" -SERVER_HISTORICO_NO_VALIDOS "$(SERVER_HISTORICO_NO_VALIDOS)" -SERVER_PATH "$(SERVER_PATH)" -SERVER_USERNAME "$(SERVER_USERNAME)" -SERVER_PASSWORD "$(SERVER_PASSWORD)"'
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      ref: feature/python-az-function
+      name: "Summa - Arquitectura y Devops/azure-pipeline-template"
+
+extends:
+  template: templates/docker-python-az-containerapp.yaml@templates
+  parameters:
+    deliveryTrain: ${{ parameters.deliveryTrain }}
